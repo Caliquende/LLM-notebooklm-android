@@ -3,7 +3,13 @@ package com.researchflow.data.remote
 import com.squareup.moshi.JsonClass
 import retrofit2.http.*
 
-// Generic LLM search API — provider-agnostic interface
+/**
+ * Provider abstraction contract used by the Android app.
+ *
+ * The app always calls a single endpoint (`POST /search`) regardless of selected provider.
+ * Provider-specific routing and normalization are delegated to the bridge server so
+ * orchestration code in the app does not need provider-specific branches.
+ */
 interface SearchApi {
     @POST("search")
     suspend fun search(@Body request: SearchRequest): SearchResponse

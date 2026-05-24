@@ -1,5 +1,25 @@
 # QA Auditor Raporu
 
+## English Executive Summary (for technical reviewers)
+
+Date: 2026-04-23
+
+This report documents repeated QA cycles across Android app and bridge server flows.
+
+Key outcomes:
+- Critical `/search` bridge endpoint moved from stub to provider-routed implementation.
+- Runtime bridge URL handling, release network security posture, and logging safety were improved.
+- Source deduplication behavior was fixed and regression-tested.
+- Artifact `taskId` persistence was added, but full artifact polling lifecycle remains incomplete.
+- Emulator smoke checks passed (install/launch/basic navigation), with no fatal crash observed.
+- Startup/render performance warnings remain open and need profiling-focused follow-up.
+
+Interpretation:
+- The system has meaningful functional progress and basic regression safety checks.
+- Remaining technical debt is concentrated in orchestration completeness, broader test coverage, and performance tuning.
+
+---
+
 Tarih: 2026-04-23
 Kapsam: `C:\Users\Can\work\LLM-notebooklm-android`
 Rol: `qa-auditor`

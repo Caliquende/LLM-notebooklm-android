@@ -1,7 +1,14 @@
 """
 ResearchFlow Bridge Server
-NotebookLM CLI scriptlerinin üstüne ince HTTP katmanı.
-Mevcut codex-notebooklm altyapısını kullanır.
+
+Bridge request flow:
+1) Android client sends normalized HTTP requests (search, notebook, artifact, auth).
+2) This service routes search requests to provider-specific adapters.
+3) This service adapts NotebookLM operations to CLI commands and returns app-safe JSON.
+4) Responses are normalized so mobile orchestration does not depend on provider/CLI specifics.
+
+This module acts as an anti-corruption layer between mobile code and external systems
+(LLM provider APIs + NotebookLM CLI/browser automation).
 """
 import json
 import os

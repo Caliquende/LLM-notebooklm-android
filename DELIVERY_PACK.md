@@ -1,5 +1,25 @@
 # ResearchFlow Android V1 — Teslim Paketi
 
+## English Summary (for technical reviewers)
+
+This document is an internal delivery and planning package created during early project definition.
+
+What it contains:
+- Product scope and user flow assumptions for V1
+- Architectural proposal (Android app + local bridge server)
+- NotebookLM integration strategy through CLI/browser automation
+- Risk register and tradeoff analysis
+- Backlog and sprint-oriented delivery breakdown
+
+How to use this document now:
+- Treat this as historical design context and decision rationale.
+- For current architecture positioning and implementation honesty, read:
+  - `README.md`
+  - `docs/ARCHITECTURE.md`
+  - `docs/ORCHESTRATION_FLOW.md`
+  - `docs/ENGINEERING_DECISIONS.md`
+  - `docs/IMPLEMENTATION_STATUS.md`
+
 > Selin (CEO-Dispatcher) koordinasyonunda, tek koşuda üretilmiş teslim paketi.
 > Tarih: 2026-04-23
 

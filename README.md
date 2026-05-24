@@ -1,105 +1,149 @@
 # ResearchFlow Android
 
-ResearchFlow is a local-first, AI-powered research assistant that bridges your Android device with a powerful research pipeline (NotebookLM CLI). It allows you to perform deep web research, collect sources, and generate research artifacts like reports, audio summaries, and flashcards directly from your phone.
+Multi-phase research orchestration system with provider abstraction and bridge architecture.
 
-## Architecture
-
-The project consists of two main components:
-1.  **Android App**: A modern Jetpack Compose application with MVVM architecture, Room persistence, and WorkManager integration.
-2.  **Bridge Server**: A lightweight FastAPI (Python) server that acts as an intermediary between the mobile app, LLM providers (OpenAI, Gemini, Groq, OpenRouter), and the local NotebookLM infrastructure.
-
-## Key Features
-
-- **Multi-Provider Research**: Search the web using OpenAI, Google Gemini, Groq, or OpenRouter.
-- **NotebookLM Integration**: Automated handoff of found sources to a local NotebookLM instance.
-- **Artifact Generation**: Generate reports, audio summaries, quizzes, and mind maps.
-- **Local-First Design**: All research data is stored locally on your device (Room DB) and your local bridge server.
-- **Premium UI**: Sleek Glassmorphism design with dark mode support.
-
-## Requirements
-
-- Android Studio with JDK 17
-- Android SDK 35
-- Python 3.10+ for the bridge server
-- A configured and authenticated local NotebookLM CLI environment
-- API keys for the selected LLM provider
-
-Python dependencies are scoped to `bridge-server/requirements.txt`; the Android root does not need a separate Python `requirements.txt`.
-
-## Important Warnings
-
-- **Local Bridge Required**: This app is designed to work with a local `bridge-server` running on the same network or accessible via a tunnel.
-- **API Keys**: You must provide your own API keys for the LLM providers in the App Settings.
-- **Security**: 
-    - Cleartext HTTP traffic is **only permitted for localhost/emulator host (10.0.2.2)** in **debug builds**.
-    - Release builds strictly enforce HTTPS and have sensitive data backup disabled.
-    - API keys are stored using `EncryptedSharedPreferences`.
-- **NotebookLM Setup**: Ensure the `codex-notebooklm` CLI is correctly installed and authenticated on the machine running the bridge server.
-
-## Setup Instructions
-
-### Bridge Server (Python)
-1. Navigate to `bridge-server/`.
-2. Install dependencies: `pip install -r requirements.txt`.
-3. Set the environment variable `CODEX_NOTEBOOKLM_DIR` to your local `codex-notebooklm` path.
-4. Run the server: `python server.py`.
-
-### Android App
-1. Open the project in Android Studio.
-2. Build and run the `app` module on an emulator or physical device.
-3. In the app settings, configure the **Bridge Server URL** (e.g., `http://10.0.2.2:8080` for emulator).
-4. Add at least one **API Key** (Groq and OpenRouter are recommended for free-tier research).
-
-## Validation
-
-```powershell
-.\gradlew.bat test
-.\gradlew.bat assembleDebug
+```text
+Android Client (Compose + Room)
+        │
+        ▼
+Bridge Server (FastAPI, anti-corruption layer)
+        ├──► Multi-provider search routing (OpenAI/Gemini/Anthropic/Groq/OpenRouter)
+        └──► NotebookLM CLI orchestration (create notebook, add sources, generate artifacts)
 ```
 
-For the bridge server:
+Core technical value:
+- orchestrating multi-step research workflows on mobile
+- keeping provider differences behind one app contract
+- isolating NotebookLM CLI/browser automation behind a stable bridge boundary
 
-```powershell
+## Architecture Overview
+
+### Bridge server pattern
+The Android app does not call NotebookLM CLI directly. A local bridge server provides a stable HTTP contract and hides:
+- CLI process execution
+- auth/session checks
+- output normalization
+- provider-specific integration details
+
+This is intentionally an anti-corruption layer: unstable or heterogeneous external behavior is adapted before it reaches app code.
+
+### Provider abstraction layer
+The app uses one search contract (`SearchApi.search`) regardless of provider. The bridge routes requests by provider and normalizes response shape to:
+- `title`
+- `url`
+- `reason`
+- `type`
+
+Current provider adapters:
+- OpenAI
+- Gemini
+- Anthropic
+- Groq (OpenAI-compatible)
+- OpenRouter (OpenAI-compatible)
+
+### NotebookLM workflow integration
+NotebookLM integration is treated as a workflow problem, not a direct API call:
+1. Create notebook when needed
+2. Add deduplicated sources
+3. Trigger artifact generation and persist task identifiers
+
+### Local-first data architecture
+The app persists workflow state locally:
+- Room: threads, messages, sources, artifacts
+- DataStore: settings (bridge URL, source limit, provider/model)
+- EncryptedSharedPreferences: provider API keys (BYOK)
+
+## Technical Highlights
+
+- Multi-step orchestration flow from query to persisted research state
+- Unified SearchApi contract across five provider routes
+- Bridge anti-corruption layer for NotebookLM CLI and provider differences
+- Explicit thread lifecycle with status transitions (`ACTIVE`, `RESEARCHING`, `COMPLETED`, `FAILED`)
+- Source deduplication and bounded source-limit enforcement before insert
+- Build-time environment segregation (debug local-network allowances, release hardening)
+
+## Implementation Details
+
+### Tech stack
+- Android: Kotlin, Jetpack Compose, Navigation Compose, Hilt
+- Persistence: Room, DataStore, EncryptedSharedPreferences
+- Networking: Retrofit, OkHttp, Moshi
+- Background: WorkManager (present; partial orchestration role)
+- Bridge: FastAPI + Uvicorn (Python)
+
+### Key components and responsibilities
+- `ChatViewModel`: query orchestration, thread transitions, search execution, notebook handoff trigger, artifact request trigger
+- `ResearchRepository`: persistence boundary + bridge API access
+- `SearchApi`: app-level unified search request contract
+- `BridgeApi`: notebook/auth/artifact bridge contract
+- `bridge-server/server.py`: provider routing + NotebookLM CLI adaptation
+
+### Build variants and config
+- Debug:
+  - local cleartext config for emulator/host development (`10.0.2.2`)
+- Release:
+  - no debug network security config inheritance
+  - backup/data extraction hardened in manifest
+
+## Limitations and Tradeoffs
+
+This repository intentionally documents constraints rather than hiding them.
+
+- Artifact status lifecycle is only partially implemented (task start + persistence exist; full polling/reconciliation remains).
+- Orchestration is currently centered in `ChatViewModel`; worker-based end-to-end orchestration is not fully realized yet.
+- Bridge runtime is a local dependency; operational reliability depends on local environment and auth state.
+- Provider outputs may vary; bridge currently relies on JSON extraction patterns that can require maintenance.
+- Local-first architecture avoids mandatory cloud backend but introduces setup friction for some users.
+
+For a structured status matrix, see [`docs/IMPLEMENTATION_STATUS.md`](./docs/IMPLEMENTATION_STATUS.md).
+
+## Documentation Map
+
+- Architecture: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
+- Orchestration workflow: [`docs/ORCHESTRATION_FLOW.md`](./docs/ORCHESTRATION_FLOW.md)
+- Technical rationale: [`docs/ENGINEERING_DECISIONS.md`](./docs/ENGINEERING_DECISIONS.md)
+- Implementation status: [`docs/IMPLEMENTATION_STATUS.md`](./docs/IMPLEMENTATION_STATUS.md)
+- Bridge details: [`bridge-server/README.md`](./bridge-server/README.md)
+
+## Setup
+
+### Requirements
+- Android Studio + JDK 17
+- Android SDK 35
+- Python 3.10+
+- Local NotebookLM CLI environment configured on bridge host
+- At least one provider API key
+
+### Bridge server
+```bash
 cd bridge-server
 python -m venv .venv
-.venv\Scripts\activate
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+# Set path to your local codex-notebooklm environment if needed
+export CODEX_NOTEBOOKLM_DIR="/path/to/codex-notebooklm"
+
 python server.py
 ```
 
-## CI
+Bridge defaults to `http://localhost:8080`.
 
-GitHub Actions runs on pushes and pull requests targeting `master`.
+### Android app
+1. Open project in Android Studio.
+2. Build and run `app` module.
+3. Set bridge URL in Settings.
+   - Emulator default: `http://10.0.2.2:8080`
+4. Add provider API key(s) in Settings.
+5. Start a query from Chat screen.
 
-The CI layer validates:
-- Android unit tests: `./gradlew testDebugUnitTest`
-- Android lint: `./gradlew lintDebug`
-- Debug APK assembly: `./gradlew assembleDebug`
-- Bridge server syntax: `python -m py_compile bridge-server/server.py`
-
-Run the same Android checks locally before pushing:
-
-```powershell
-.\gradlew.bat testDebugUnitTest lintDebug assembleDebug
-```
-
-Run the bridge server check locally:
-
-```powershell
-python -m pip install -r bridge-server/requirements.txt
+### Validation
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug
 python -m py_compile bridge-server/server.py
 ```
 
-## Security
-
-This project follows robust security protocols:
-- **Dependabot:** Automated updates for Gradle (Android), pip (bridge-server), and GitHub Actions.
-- **CodeQL:** Static Application Security Testing (SAST) for Java/Kotlin and Python.
-- **Security Policy:** Detailed in [SECURITY.md](./SECURITY.md).
-- **Proactive Scanning:** CI includes Bandit for Python and hardcoded secret detection.
-- **Android Security:** Uses `EncryptedSharedPreferences` for keys and enforces HTTPS in release builds.
-
-## License
-
-
-This project is for educational and personal research purposes.
+## Security Notes
+- Do not hardcode provider keys.
+- Keep bridge on trusted network/local machine.
+- Debug network exceptions are intentionally scoped away from release builds.

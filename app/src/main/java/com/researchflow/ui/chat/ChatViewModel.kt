@@ -15,6 +15,21 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import javax.inject.Inject
 
+/**
+ * Orchestration state machine (current implementation):
+ *
+ * 1) Query intake -> create/reuse thread
+ * 2) Thread status: ACTIVE -> RESEARCHING
+ * 3) Execute provider-agnostic search through SearchApi
+ * 4) Persist deduplicated sources and append system messages
+ * 5) Optionally hand off sources to NotebookLM through bridge endpoints
+ * 6) Optionally start artifact generation and persist taskId
+ * 7) Terminal transition -> COMPLETED or FAILED
+ *
+ * Note:
+ * - Most orchestration currently runs in this ViewModel.
+ * - WorkManager-based full orchestration/reconciliation is still partial.
+ */
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val repository: ResearchRepository,
